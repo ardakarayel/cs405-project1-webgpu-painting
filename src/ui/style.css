@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; overflow: hidden; }
-#gfx { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+#gfx { position: fixed; top: 0; left: 0; width: calc(100vw - 320px); height: 100vh; display: block; touch-action: none; }
 
 .panel { position: fixed; top: 10px; right: 10px; width: 300px; max-height: calc(100vh - 20px);
   overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
@@ -31,6 +31,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
 .panel button:hover { border-color: var(--accent); }
 .panel .note { color: var(--ink2); margin: 4px 0; }
 .panel .warn { color: #ffc46b; }
+
+@media (max-width: 700px) {
+  #gfx { width: 100vw; height: 48vh; }
+  .panel { top: auto; bottom: 10px; width: calc(100vw - 20px); max-height: calc(52vh - 20px); }
+}
 
 #fatal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   padding: 40px; font-size: 16px; text-align: center; background: var(--bg); color: #ffb4a0; white-space: pre-wrap; }
