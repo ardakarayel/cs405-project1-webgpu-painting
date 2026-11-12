@@ -1,6 +1,6 @@
 /**
- * WebGPU setup: adapter + device, canvas configuration, sRGB output and
- * resize handling. Provided — you should not need to change this file.
+ * WebGPU setup: adapter + device, canvas configuration, sRGB output. Provided.
+ * The provided ResizeObserver was removed: resize() in main.js (Lab 3) does it.
  */
 
 /**
@@ -10,7 +10,6 @@
  *   canvasFormat: GPUTextureFormat,   // format of the swap-chain texture
  *   viewFormat: GPUTextureFormat,     // format your pipelines must render to
  *   encodeSRGB: boolean,              // true → shaders must encode linear → sRGB themselves
- *   onResize: (fn: (w: number, h: number) => void) => void,
  * }>}
  */
 export async function initWebGPU(canvas) {
@@ -52,25 +51,8 @@ export async function initWebGPU(canvas) {
     console.info('[WebGPU] sRGB canvas view not supported — encoding sRGB in the shader instead.');
   }
 
-  // Resize: keep the drawing buffer at the canvas' size in DEVICE pixels.
-  const listeners = [];
-  const maxDim = device.limits.maxTextureDimension2D;
-  const observer = new ResizeObserver(([entry]) => {
-    const dpr = window.devicePixelRatio || 1;
-    const box = entry.devicePixelContentBoxSize?.[0];
-    const w = box ? box.inlineSize : Math.round(entry.contentBoxSize[0].inlineSize * dpr);
-    const h = box ? box.blockSize : Math.round(entry.contentBoxSize[0].blockSize * dpr);
-    canvas.width = Math.max(1, Math.min(maxDim, w));
-    canvas.height = Math.max(1, Math.min(maxDim, h));
-    for (const fn of listeners) fn(canvas.width, canvas.height);
-  });
-  try { observer.observe(canvas, { box: 'device-pixel-content-box' }); }
-  catch (_) { observer.observe(canvas); }
-
-  return {
-    adapter, device, context, canvas, canvasFormat, viewFormat, encodeSRGB,
-    onResize: (fn) => listeners.push(fn),
-  };
+  // Resize is done by resize() in main.js, taken from Lab 3 (canvas size + depth texture).
+  return { adapter, device, context, canvas, canvasFormat, viewFormat, encodeSRGB };
 }
 
 export function showFatal(message) {

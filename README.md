@@ -1,131 +1,99 @@
-# CS405 Project 1 — Transformations, Projection & Curves from Paintings
+# CS405 Project 1: Transformations, Projection and Curves on a Painting
 
-Starter code for Project 1 (Fall 2026). Read the handout `CS405_Project1_2026.docx`
-for the rules, deliverables and grading, and `Project1/index.html` for the live
-demos of each part.
+Arda Karayel, Fall 2026. WebGPU, no maths or scene-graph library.
 
-> **Replace this README** with your own before you submit (Part E): how to run
-> your application and what every control does.
+Painting: Şeker Ahmed Paşa, *Kavunlu Natürmort* (Sakıp Sabancı Museum). Parts A to D run in one
+page over this painting: a small set of cubes in front of it (A, B), a camera you can orbit and
+inspect from outside (C), and a closed C¹ curve traced around the front melon slice (D).
 
-## 1. Getting started
+## Running it
 
-Requirements: **Node.js 20.19 or newer** (`node -v`) and a browser with WebGPU —
-current Chrome or Edge, Safari 26+, or Firefox 141+ on Windows.
+Needs Node.js 20.19 or newer and a browser with WebGPU (current Chrome or Edge, Safari 26+,
+Firefox 141+ on Windows).
 
 ```bash
 npm install
-npm run dev        # opens http://localhost:5173
-npm test           # unit tests for your maths (they fail until you implement it)
+npm run dev        # http://localhost:5173
+npm test           # unit tests for math/ and scene/
 ```
 
-You should see your painting and a panel on the right with a frame-time counter.
-The Camera box says **PLACEHOLDER view** until `lookAt`, `perspective` and
-`multiply` work; after that it switches to your camera on its own.
+Open the page from `localhost`. Opening `index.html` as a file does not work. Another painting
+can be picked from the panel or with `?painting=<id>` (`kavunlu`, `kabatas`, `moda`,
+`selim-turbesi`, `ormanda-karaca`). The Part D curve and its editing only exist for `kavunlu`.
 
-## 2. Putting it on GitHub
+## Mouse
 
-The project is submitted as a GitHub repository. Keep it **private** until the
-deadline (sharing code is not allowed), and give the course staff access as
-announced on SUCourse.
+| Action | Effect |
+|---|---|
+| Drag on empty space | Orbit the main camera around its target (yaw and pitch, pitch kept within ±77°) |
+| Mouse wheel | Perspective: move the camera closer or further (distance 0.5 to 8). Orthographic: change the visible height |
+| Drag a curve square (Part D) | Move that anchor or handle. The opposite handle mirrors it, so the curve stays C¹ |
+| Click the painting with "place selected point" on | Put the selected point at the click position |
 
-```bash
-git init
-git add .
-git commit -m "CS405 Project 1 starter"
-git branch -M main
-git remote add origin https://github.com/<you>/cs405-project1.git
-git push -u origin main
+Mouse input always drives the main camera, also while you look through the inspection camera.
+
+## Panel
+
+The top line shows the frame time (ms and fps), CPU time per frame, draw calls and vertices
+submitted per frame. Every draw call adds its vertex count through `renderer.countDraw()`.
+
+**Painting**
+- *painting*: switch the painting texture.
+
+**Camera**
+- Status line: active view and the main camera's projection.
+- *projection*: perspective or orthographic for the main camera.
+- Readout: eye, target, vertical field of view, near and far.
+
+**Part A: Orange cube**
+- *position x / y / z*, *angle (°)* (rotation about z), *scale x / y / z*: the orange cube's transform.
+- *TRS ↔ SRT*: switch the cube between M = T·R·S and M = S·R·T. The line below names the active order.
+
+**Part A: Matrices**
+- Both matrices, T·R·S and S·R·T, printed in full for the current slider values.
+
+**Part B: Scene graph**
+- *arm animation*: the arm pivot swings on its own.
+- *arm angle (°)*: set the arm by hand (turn the animation off first).
+- *debug axes*: draw the local x (red), y (green), z (blue) axes of every node.
+- Readouts: the tree with each node's local transform, and the world matrix of the yellow cube
+  with its product chain.
+
+**Part D: Painting curves**
+- *show curve*, *control points*, *de Casteljau*: show the curve, its anchors (white) and handles
+  (orange), and the de Casteljau levels for one segment.
+- *place selected point*: click-to-place mode for the point chosen in *selected point*.
+- *show moving object*, *animate object*, *laps / second*: the yellow object that travels the
+  curve. Its red nose points along the tangent.
+- *parameter t*, *segment*: which segment and which t the de Casteljau construction shows.
+- *curve family*: piecewise cubic Bézier or Catmull–Rom through the same anchors.
+- *selected point*: anchor, outgoing handle or incoming handle of the segment, for placing.
+- *export JSON*: download the current curve in normalised image coordinates (u, v in [0, 1],
+  origin top-left, v down). The exported curve is in `curve.json`.
+
+**View**
+- *camera*: look through the main camera or the fixed inspection camera.
+- *show main camera frustum*: in the inspection view, draw the main camera's frustum.
+- *reset*: put the camera, the view, every Part A, B and D control and the curve back to their
+  starting values.
+- *pause / play*: stop and restart the render loop, as in Lab 3. While paused, every panel
+  control and every drag still redraws one frame, so the scene can be edited and inspected.
+  The frame-time readout is only meaningful while playing.
+- Debug drawings: *debug axes* (Part B), *show main camera frustum* (View) and
+  *de Casteljau* (Part D).
+- Last line: whether sRGB is encoded by the canvas view or in the shader.
+
+## Code layout
+
+```
+src/math/    vec3.js, mat4.js (column-major Float32Array(16)), curves.js (Bézier, de Casteljau, Catmull–Rom)
+src/scene/   node.js (scene graph), scene.js (Parts A and B), camera.js (orbit, lookAt, projection),
+             paintingCurve.js, curveEditing.js, curveMotion.js, curveExport.js (Part D)
+src/render/  gpu.js, renderer.js, painting.js, mesh.js, axes.js, frustum.js, curve.js, shaders/
+src/ui/      panel.js, stats.js, input.js, style.css
+src/main.js  wiring and the render loop
+tests/       node --test unit tests
 ```
 
-At the end: `git tag project1-final && git push origin project1-final`.
-The tag's timestamp is what gets graded.
-
-## 3. What is provided and what is yours
-
-| Path | Status | Part |
-|---|---|---|
-| `src/render/gpu.js` | provided — device, canvas, sRGB output, resize | |
-| `src/render/renderer.js` | provided — one render pass per frame with depth; vertex counter | E |
-| `src/render/painting.js` | provided — the painting as a textured quad; **a complete example draw** | |
-| `src/render/texture.js` | provided — image → `rgba8unorm-srgb` texture with mipmaps | |
-| `src/render/shaders/*.wgsl` | provided — `toOutput()` for correct sRGB | |
-| `src/ui/panel.js`, `stats.js`, `input.js` | provided — panel, frame time, pointer events | E |
-| `src/scene/geometry.js` | provided — cube and axes vertex data | |
-| `src/math/vec3.js` | **TODO** | A, C |
-| `src/math/mat4.js` | **TODO** — `format()` is provided | A, C |
-| `src/math/curves.js` | **TODO** | D |
-| `src/scene/node.js` | **TODO** `updateWorld()` | B |
-| `src/scene/camera.js` | uses your `mat4`; you add orbit controls in `main.js` | C |
-| `src/scene/scene.js` | **yours** — objects, scene graph, curves | A, B, D |
-| `src/scene/curveExport.js` | **TODO** `curveToJSON()`; `downloadJSON()` is provided | D |
-| `src/main.js` | wiring and render loop — you will extend it | C, E |
-
-Every function you still have to write throws `NotImplemented` ("TODO: implement …").
-Keep the folder split `math/ scene/ render/ ui/` (Part E grades code structure).
-You may add files.
-
-## 4. Conventions — the tests check these
-
-- Matrices are `Float32Array(16)`, **column-major**: element (row r, col c) is at `c*4 + r`;
-  translation sits at indices 12, 13, 14. This is exactly what you upload to a WGSL `mat4x4f`.
-- Column vectors: `p' = M · p`. `multiply(A, B)` is `A·B`, so `B` acts first.
-- Right-handed world; angles in **radians**; `rotateZ(π/2)` takes +x to +y.
-- View space: camera at the origin looking down **−z**, +y up.
-- Clip space is **WebGPU's**: after dividing by w, x, y ∈ [−1, 1] and **z ∈ [0, 1]**
-  (near → 0, far → 1). OpenGL's [−1, 1] depth formulas fail the tests.
-- The painting quad: centred at the origin in the plane z = 0, y ∈ [−1, 1],
-  x ∈ [−a, a] with a = image width / height. "In front of the painting" means z > 0.
-- Colour: shaders work in **linear** RGB and return `toOutput(colour)`. Textures
-  you load with `textureFromBitmap()` are sRGB and decode to linear automatically.
-
-## 5. Tests
-
-`npm test` runs `tests/*.test.js` with Node's built-in test runner (no extra
-packages). `npm run test:watch` re-runs them when you save. Until you implement
-a function its tests fail with `TODO: implement <name>`; the goal is all green.
-For the second curve family, implement `catmullRom` **or** `bspline` (+ `bsplineBasis`);
-the tests skip the one you leave out.
-
-The tests check the conventions, not your whole project: passing them is
-necessary, not sufficient. Do not edit the tests to make them pass.
-
-## 6. Drawing your own objects
-
-`render/painting.js` is a full, small example: vertex buffer → uniform buffer →
-bind group → pipeline → `draw()`. Copy its structure for a mesh pipeline
-(`scene/geometry.js` gives you a cube with normals). Two things that catch people out:
-
-- `queue.writeBuffer()` calls all run **before** the frame's commands. Objects
-  that share one uniform buffer all see the last value. Use one uniform buffer
-  per object (or one big buffer with dynamic offsets).
-- Every pipeline that draws to the canvas needs
-  `targets: [{ format: gpu.viewFormat }]`, `constants: fragmentConstants(gpu)` in its
-  fragment stage, and `depthStencil: { format: DEPTH_FORMAT, … }`. Build shaders with
-  `createShader()` so `toOutput()` is available.
-
-Call `renderer.countDraw(vertexCount)` after each draw so the vertex counter is right.
-
-## 7. Choosing a painting
-
-Pick one in the panel, with `?painting=<id>` in the URL, or set `DEFAULT_PAINTING`
-in `src/config.js`. Bundled: `kavunlu`, `kabatas`, `moda`, `selim-turbesi`,
-`ormanda-karaca`. To use another painting from the Sakıp Sabancı Museum collection,
-put the image in `public/paintings/` (long side about 1280 px) and add an entry
-to `PAINTINGS` in `src/config.js`.
-
-## 8. Curve export format (Part D)
-
-See the comment at the top of `src/scene/curveExport.js`. Control points are in
-normalised painting coordinates (u, v ∈ [0, 1], origin top-left, v down).
-
-## 9. Troubleshooting
-
-- **"This browser has no WebGPU"**: update the browser; serve from `localhost`
-  (opening `index.html` as a file does not work). Linux Chrome may need
-  `chrome://flags/#enable-unsafe-webgpu` and `#enable-vulkan`.
-- **Black or blank canvas, no error on the page**: open the browser console. WGSL
-  errors are printed with line numbers that match your `.wgsl` file.
-- **Everything is too dark or washed out**: you encoded sRGB twice, or not at all.
-  Return `toOutput(linearColour)`; do not apply gamma yourself.
-- **Objects disappear when the camera moves**: check near/far and that your
-  perspective maps depth to [0, 1], not [−1, 1].
+Conventions: column vectors, `multiply(A, B)` = A·B, right-handed world, radians, WebGPU clip
+depth z in [0, 1].
