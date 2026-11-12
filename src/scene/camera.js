@@ -9,19 +9,43 @@
  * The panel tells you which of the two is active.
  */
 import * as mat4 from '../math/mat4.js';
+import * as vec3 from '../math/vec3.js';
 import { NotImplemented } from '../math/todo.js';
 
 export function createCamera() {
   return {
+    // Orbit state as in the Week 4 demos (orbitCam / camEye): eye = camEye(camera, target).
+    yaw: 0, pitch: 0, dist: 2.8,
     eye: [0, 0, 2.8],
     target: [0, 0, 0],
     up: [0, 1, 0],
     fovY: Math.PI / 4, // radians
     near: 0.1,
-    far: 100,
+    far: 10,
     projection: 'perspective', // or 'orthographic'
     orthoHeight: 2.2, // world units visible vertically in orthographic mode
   };
+}
+
+/* Orbit eye on a sphere around the target, as camEye in the Week 4 demo library (w4lib.js). */
+export const camEye = (st, target = [0, 0, 0]) => [
+  target[0] + st.dist * Math.cos(st.pitch) * Math.sin(st.yaw),
+  target[1] + st.dist * Math.sin(st.pitch),
+  target[2] + st.dist * Math.cos(st.pitch) * Math.cos(st.yaw)];
+
+/**
+ * Near and far plane corners in world space, ordered around each rectangle.
+ * Same construction as the Week 4 demo lookat-cam: the camera frame u, v, w,
+ * then corner = eye + d·(−w) + sx·hw·u + sy·hh·v.
+ */
+export function frustumCorners(cam, aspect) {
+  const { eye, target, up } = cam, persp = cam.projection !== 'orthographic';
+  const w = vec3.normalize(vec3.sub(eye, target)), u = vec3.normalize(vec3.cross(up, w)), v = vec3.cross(w, u);
+  const corner = (d, sx, sy) => { const hh = persp ? Math.tan(cam.fovY / 2) * d : cam.orthoHeight / 2, hw = hh * aspect;
+    return vec3.add(vec3.add(eye, vec3.scale(vec3.scale(w, -1), d)), vec3.add(vec3.scale(u, sx * hw), vec3.scale(v, sy * hh))); };
+  const nr = [corner(cam.near, -1, -1), corner(cam.near, 1, -1), corner(cam.near, 1, 1), corner(cam.near, -1, 1)];
+  const fr = [corner(cam.far, -1, -1), corner(cam.far, 1, -1), corner(cam.far, 1, 1), corner(cam.far, -1, 1)];
+  return [...nr, ...fr];
 }
 
 /**
